@@ -444,6 +444,10 @@ body:has(.drawer.open) .aifab{display:none}
 .gcadd{margin-top:8px;display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;padding:6px 10px;border-radius:8px;border:1px solid var(--line2);background:#fff;color:var(--pink-d)}
 .gcadd:hover{background:var(--pink-xl)}
 @media (min-width:821px){.rout{margin-top:auto}}
+
+/* bold task names, created date same weight, in the task list */
+.rwrap .tname{font-weight:700}
+.rwrap .ctd{font-weight:700}
 </style>
 </head>
 <body>
@@ -994,7 +998,7 @@ function gcalUrl(t){const p=n=>String(n).padStart(2,'0'),d=parseDue(t.due);let d
 const COLS={created:{label:'Created date',w:160},name:{label:'Name',flex:true},due:{label:'Due date',w:150},prio:{label:'Priority',w:90},status:{label:'Status',w:150},comments:{label:'Comments',w:100}};
 const COLDEF=['created','name','due','prio','status','comments'];const COLKEY='myclickup.cols2';
 let COLP={order:COLDEF.slice(),w:{}};
-function fmtCreated(ms){const d=new Date(ms);if(isNaN(d))return '—';return `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}, ${fmtTime(d)}`}
+function fmtCreated(ms){const d=new Date(ms);if(isNaN(d))return '—';return `${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}`}
 function cleanCols(o){const r={order:COLDEF.slice(),w:{}};if(!o||typeof o!=='object')return r;
   if(Array.isArray(o.w)&&o.w.length===4){['due','prio','status','comments'].forEach((k,i)=>{r.w[k]=o.w[i]})}
   else if(o.w&&typeof o.w==='object'){for(const k in COLS)if(typeof o.w[k]==='number')r.w[k]=o.w[k]}
