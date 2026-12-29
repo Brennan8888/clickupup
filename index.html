@@ -448,6 +448,15 @@ body:has(.drawer.open) .aifab{display:none}
 /* bold task names, created date same weight, in the task list */
 .rwrap .tname{font-weight:700}
 .rwrap .ctd{font-weight:700}
+
+/* alarm + time picker */
+.alon{font-size:13px;color:var(--ink);padding:4px 0}
+.tp{display:inline-flex;gap:6px;align-items:center;flex-wrap:nowrap;max-width:100%}
+.tp select{height:34px;border:1px solid var(--line2);border-radius:8px;padding:0 6px;background:#fff;min-width:0}
+.dlg .tp select{height:38px;flex:1}
+.dlg .tp{display:flex;width:100%}
+.tpx{width:30px;height:30px;border-radius:8px;color:var(--muted);font-size:18px;line-height:1;flex:none}
+.tpx:hover{background:var(--pink-l);color:var(--red)}
 </style>
 </head>
 <body>
@@ -781,7 +790,7 @@ function renderDetail(force){const el=$('#drawer');const t=S.tasks.find(x=>x.id=
    <label>Status</label><div><button class="pill" data-act="status" data-id="${t.id}" style="background:${s.color}">${sIcon(s.k)}${s.label}</button></div>
    <label>Priority</label><div><button class="btn ghost" data-act="prio" data-id="${t.id}">${flagSvg(p&&p.color)}${p?p.label:'None'}</button></div>
    <label>Due date</label><div class="duewrap"><input type="date" data-f="date" value="${dd||''}"><input type="time" data-f="time" value="${tt||''}"></div>
-   <label>${I.bell} Alarm</label><div><label class="switch"><input type="checkbox" data-f="alarm" ${t.alarm?'checked':''}> Ring at due time</label>${t.alarm&&!hasTime(t.due)?'<div class="hint" style="margin-top:4px">Set a time for the alarm to ring.</div>':''}${t.due?`<button class="gcadd" data-act="gcalAdd" data-id="${t.id}">${I.cal} Add to Google Calendar</button>`:''}</div>
+   <label>${I.bell} Alarm</label><div><div class="alon">${hasTime(t.due)?`🔔 On: rings at ${esc(fmtTime(parseDue(t.due)))}`:'Pick a time and the alarm turns on by itself.'}</div>${t.due?`<button class="gcadd" data-act="gcalAdd" data-id="${t.id}">${I.cal} Add to Google Calendar</button>`:''}</div>
    <label>List</label><div><select data-f="listId">${allLists().map(l=>`<option value="${l.id}" ${l.id===t.listId?'selected':''}>${esc(pathLabel(l.id))}</option>`).join('')}</select></div>
   </div>
   <div class="sec">${I.lines} Description</div><textarea class="desc" data-f="desc" placeholder="Add details...">${esc(t.desc||'')}</textarea>
@@ -832,18 +841,17 @@ function newTaskDialog(pre={}){const lists=allLists();if(!lists.length){toast('C
   dialog({title:'New task',fields:[{k:'name',label:'Task name',ph:'What needs to be done?'},
     {k:'listId',type:'select',label:'List',options:lists.map(l=>({v:l.id,l:pathLabel(l.id)})),value:pre.listId||defaultList()},
     {type:'pair',items:[{k:'date',type:'date',label:'Due date',value:pre.date||''},{k:'time',type:'time',label:'Time',value:pre.time||''}]},
-    {k:'alarm',type:'check',label:'Ring an alarm at the due time',value:true},
     {type:'pair',items:[{k:'priority',type:'select',label:'Priority',options:[{v:'',l:'None'},...PRIOS.map(p=>({v:p.k,l:p.label}))],value:''},{k:'status',type:'select',label:'Status',options:STATUSES.map(s=>({v:s.k,l:s.label})),value:pre.status||'todo'}]},
     {k:'desc',type:'textarea',label:'Description (optional)'}],ok:'Create task',
     onOk:v=>{const name=v.name.trim();if(!name){toast('Please enter a task name.');return false}if(v.time&&!v.date){toast('Please pick a date for the time.');return false}
-      createTask({name,listId:v.listId,due:v.date?(v.time?v.date+'T'+v.time:v.date):'',alarm:!!(v.alarm&&v.time),priority:v.priority||'',status:v.status,desc:v.desc.trim()})}})}
+      createTask({name,listId:v.listId,due:v.date?(v.time?v.date+'T'+v.time:v.date):'',alarm:!!v.time,priority:v.priority||'',status:v.status,desc:v.desc.trim()})}})}
 function createTask(o){const id=uid();putDoc('tasks',id,{name:o.name,listId:o.listId,status:o.status||'todo',priority:o.priority||'',due:o.due||'',alarm:!!o.alarm,alarmDone:false,snoozeUntil:null,desc:o.desc||'',comments:[],created:Date.now()});return id}
 function statusMenu(anchor,id){const t=S.tasks.find(x=>x.id===id);menu(anchor,STATUSES.map(s=>({label:s.label,dot:s.color,on:()=>{if(t.status!==s.k)patchDoc('tasks',id,{status:s.k})}})))}
 function prioMenu(anchor,id){const t=S.tasks.find(x=>x.id===id);menu(anchor,[...PRIOS.map(p=>({label:p.label,icon:flagSvg(p.color),on:()=>{if(t.priority!==p.k)patchDoc('tasks',id,{priority:p.k})}})),{sep:1},{label:'Clear',on:()=>patchDoc('tasks',id,{priority:''})}])}
 function dueDialog(id){const t=S.tasks.find(x=>x.id===id);const [d,tm]=(t.due||'').split('T');
-  dialog({title:'Due date',fields:[{type:'pair',items:[{k:'date',type:'date',label:'Date',value:d||''},{k:'time',type:'time',label:'Time',value:tm||''}]},{k:'alarm',type:'check',label:'Ring an alarm at the due time',value:t.alarm}],
+  dialog({title:'Due date',fields:[{type:'pair',items:[{k:'date',type:'date',label:'Date',value:d||''},{k:'time',type:'time',label:'Time',value:tm||''}]}],
     extra:t.due?{label:'Clear',on:()=>patchDoc('tasks',id,{due:'',alarm:false,alarmDone:false,snoozeUntil:null})}:null,
-    onOk:v=>{if(v.time&&!v.date){toast('Please pick a date for the time.');return false}const due=v.date?(v.time?v.date+'T'+v.time:v.date):'';patchDoc('tasks',id,{due,alarm:!!(v.alarm&&v.time),alarmDone:false,snoozeUntil:null})}})}
+    onOk:v=>{if(v.time&&!v.date){toast('Please pick a date for the time.');return false}const due=v.date?(v.time?v.date+'T'+v.time:v.date):'';patchDoc('tasks',id,{due,alarm:!!v.time,alarmDone:false,snoozeUntil:null})}})}
 function deleteTask(id){const t=S.tasks.find(x=>x.id===id);if(!t)return;dialog({title:'Delete task?',fields:[{type:'note',html:`"<b>${esc(t.name)}</b>" will be deleted. This can't be undone.`}],ok:'Delete',danger:true,onOk:()=>{closeDetail();delDoc('tasks',id)}})}
 function addComment(id){const inp=$('#cmIn');const text=(inp.value||'').trim();if(!text)return;const t=S.tasks.find(x=>x.id===id);inp.value='';
   patchDoc('tasks',id,{comments:[...(t.comments||[]),{id:uid(),text,at:Date.now()}]}).then(()=>{const c=$('#dComments');if(c&&UI.detail===id){const tt=S.tasks.find(x=>x.id===id);if(tt)c.innerHTML=commentsHTML(tt)}})}
@@ -896,7 +904,7 @@ document.addEventListener('change',e=>{const f=e.target.dataset&&e.target.datase
   else if(f==='listId'){if(e.target.value!==t.listId)patchDoc('tasks',id,{listId:e.target.value})}
   else if(f==='alarm'){patchDoc('tasks',id,{alarm:e.target.checked,alarmDone:false,snoozeUntil:null}).then(()=>renderDetail(true))}
   else if(f==='date'||f==='time'){const d=el.querySelector('[data-f=date]').value,tm=el.querySelector('[data-f=time]').value;if(tm&&!d){toast('Please pick a date for the time.');return}
-    const due=d?(tm?d+'T'+tm:d):'';if(due!==(t.due||''))patchDoc('tasks',id,{due,alarmDone:false,snoozeUntil:null,...(tm?{}:{alarm:false})})}
+    const due=d?(tm?d+'T'+tm:d):'';if(due!==(t.due||''))patchDoc('tasks',id,{due,alarm:!!tm,alarmDone:false,snoozeUntil:null})}
 });
 document.addEventListener('input',e=>{if(e.target.classList.contains('dname')){e.target.style.height='auto';e.target.style.height=e.target.scrollHeight+'px'}});
 document.addEventListener('keydown',e=>{if(e.target.classList&&e.target.classList.contains('dname')&&e.key==='Enter'){e.preventDefault();e.target.blur()}});
@@ -1070,6 +1078,24 @@ document.addEventListener('mousemove',e=>{if(G&&!G.touch)gMove(e)});
 document.addEventListener('mouseup',e=>{if(G&&!G.touch)gEnd(e)});
 document.addEventListener('click',e=>{if(swallowClick&&!(e.target.closest&&e.target.closest('.rdel'))){e.stopPropagation();e.preventDefault()}},true);
 document.addEventListener('contextmenu',e=>{if(e.target.closest&&e.target.closest('.rwrap>.row'))e.preventDefault()});
+
+/* ---------- simple time picker: Hour / Minute / AM-PM inside the app ---------- */
+function tpBuild(inp){if(inp.dataset.tp)return;inp.dataset.tp='1';const v=inp.value||'';inp.type='hidden';
+  const w=document.createElement('span');w.className='tp';
+  let H='',M='',A='AM';if(/^\d\d:\d\d/.test(v)){let h=+v.slice(0,2);M=v.slice(3,5);A=h>=12?'PM':'AM';h=h%12||12;H=String(h)}
+  const mins=[];for(let m=0;m<60;m+=5)mins.push(String(m).padStart(2,'0'));if(M&&!mins.includes(M)){mins.push(M);mins.sort()}
+  w.innerHTML=`<select aria-label="Hour"><option value="">Hour</option>${[...Array(12)].map((_,i)=>`<option${H==String(i+1)?' selected':''}>${i+1}</option>`).join('')}</select>`+
+    `<select aria-label="Minute"><option value="">Min</option>${mins.map(m=>`<option${M===m?' selected':''}>${m}</option>`).join('')}</select>`+
+    `<select aria-label="AM or PM"><option${A==='AM'?' selected':''}>AM</option><option${A==='PM'?' selected':''}>PM</option></select>`+
+    `<button type="button" class="tpx" title="Clear time" aria-label="Clear time">×</button>`;
+  const [sh,sm,sa]=w.querySelectorAll('select');
+  const sync=()=>{let val='';if(sh.value){const mm=sm.value||'00';if(!sm.value)sm.value='00';let h=+sh.value%12;if(sa.value==='PM')h+=12;val=String(h).padStart(2,'0')+':'+mm}
+    if(val!==inp.value){inp.value=val;inp.dispatchEvent(new Event('change',{bubbles:true}))}};
+  [sh,sm,sa].forEach(x=>x.addEventListener('change',e=>{e.stopPropagation();sync()}));
+  w.querySelector('.tpx').addEventListener('click',e=>{e.stopPropagation();sh.value='';sm.value='';if(inp.value){inp.value='';inp.dispatchEvent(new Event('change',{bubbles:true}))}});
+  inp.after(w)}
+new MutationObserver(()=>document.querySelectorAll('input[type=time]').forEach(tpBuild)).observe(document.body,{childList:true,subtree:true});
+document.querySelectorAll('input[type=time]').forEach(tpBuild);
 
 /* ---------- start ---------- */
 function subscribe(col){db.collection(col).onSnapshot(snap=>{S[col]=snap.docs.map(d=>({...d.data(),id:d.id}));if(!snap.metadata.fromCache)S.ok[col]=true;if(S.ok.nodes&&S.ok.tasks&&loadTimer){clearTimeout(loadTimer);loadTimer=null;S.slow=false}render();checkAlarms()},err=>{S.err=true;if(loadTimer){clearTimeout(loadTimer);loadTimer=null}render()})}
